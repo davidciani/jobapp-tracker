@@ -1,18 +1,24 @@
 [project]
 name = "jobapp-tracker"
 version = "0.1.0"
-description = "Add your description here"
+description = "Web app to track the job oppertunities I have persued"
 readme = "README.md"
 authors = [
     { name = "David Ciani", email = "dciani@davidciani.com" }
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "altair>=5.5.0",
+    "dotenv>=0.9.9",
     "flask>=3.1.2",
+    "flask-sqlalchemy>=3.1.1",
+    "numpy>=2.3.3",
+    "pandas>=2.3.3",
+    "streamlit>=1.50.0",
 ]
 
 [project.scripts]
-jobapp-tracker = "jobapp_tracker:main"
+jobapp-tracker = "jobapp_tracker.wsgi:main"
 
 [build-system]
 requires = ["uv_build>=0.8.14,<0.9.0"]

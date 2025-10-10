@@ -1,5 +1,0 @@
-FLASK_APP=src/jobapp_tracker/wsgi.py
-FLASK_ENV=development
-FLASK_RUN_PORT=5000
-SQLALCHEMY_TRACK_MODIFICATIONS=False
-SQLALCHEMY_DATABASE_URI=sqlite:///

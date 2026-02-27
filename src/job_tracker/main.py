@@ -12,7 +12,6 @@ from sqlmodel import Field, Relationship, Session, SQLModel, create_engine, sele
 
 # --- Enums & Configuration ---
 
-
 class StatusCategory(str, Enum):
     APPLIED = "applied"
     RECRUITER_CONTACT = "recruiter_contact"
@@ -52,6 +51,12 @@ class StatusEventRead(StatusEventBase):
     job_id: int = Field(foreign_key="jobopportunity.id")
 
 
+class StatusEventUpdate(SQLModel):
+    status: Optional[StatusCategory] = None
+    notes: Optional[str] = None
+    timestamp: Optional[datetime] = None
+
+
 class JobOpportunityBase(SQLModel):
     title: str
     company: str
@@ -76,6 +81,12 @@ class JobOpportunityRead(JobOpportunityBase):
 
 class JobOpportunityReadWithEvents(JobOpportunityRead):
     events: List[StatusEventRead] = []
+
+
+# Add this near JobOpportunityCreate
+class JobOpportunityUpdate(SQLModel):
+    title: Optional[str] = None
+    company: Optional[str] = None
 
 
 # --- Database Dependency ---
@@ -117,6 +128,30 @@ def delete_job(job_id: int, session: Session = Depends(get_session)):
 
     return {"message": "Job deleted successfully"}
 
+
+@app.patch("/jobs/{job_id}", response_model=JobOpportunityRead)
+def update_job(
+    job_id: int,
+    job_update: JobOpportunityUpdate,
+    session: Session = Depends(get_session),
+):
+    db_job = session.get(JobOpportunity, job_id)
+    if not db_job:
+        raise HTTPException(status_code=404, detail="Job opportunity not found")
+
+    # Extract only the fields that were explicitly set in the request
+    update_data = job_update.model_dump(exclude_unset=True)
+
+    for key, value in update_data.items():
+        setattr(db_job, key, value)
+
+    session.add(db_job)
+    session.commit()
+    session.refresh(db_job)
+
+    return db_job
+
+
 @app.get("/jobs/", response_model=List[JobOpportunityRead])
 def read_jobs(skip: int = 0, limit: int = 100, session: Session = Depends(get_session)):
     jobs = session.exec(select(JobOpportunity).offset(skip).limit(limit)).all()
@@ -146,6 +181,37 @@ def create_status_event(
     session.commit()
     session.refresh(db_event)
     return db_event
+
+
+@app.patch("/events/{event_id}", response_model=StatusEventRead)
+def update_status_event(
+    event_id: int,
+    event_update: StatusEventUpdate,
+    session: Session = Depends(get_session),
+):
+    db_event = session.get(StatusEvent, event_id)
+    if not db_event:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    update_data = event_update.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(db_event, key, value)
+
+    session.add(db_event)
+    session.commit()
+    session.refresh(db_event)
+    return db_event
+
+
+@app.delete("/events/{event_id}")
+def delete_status_event(event_id: int, session: Session = Depends(get_session)):
+    db_event = session.get(StatusEvent, event_id)
+    if not db_event:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    session.delete(db_event)
+    session.commit()
+    return {"message": "Event deleted successfully"}
 
 
 @app.get("/stats/status_counts", response_model=Dict[StatusCategory, int])

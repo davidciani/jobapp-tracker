@@ -9,6 +9,7 @@ dependencies = [
     "psycopg2-binary",
     "sqlmodel",
     "uvicorn[standard]",
+    "alembic",
 ]
 
 [dependency-groups]

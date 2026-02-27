@@ -60,7 +60,9 @@ class JobOpportunityBase(SQLModel):
 class JobOpportunity(JobOpportunityBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    events: List[StatusEvent] = Relationship(back_populates="job")
+    events: List[StatusEvent] = Relationship(
+        back_populates="job", sa_relationship_kwargs={"cascade": "all, delete-orphan"}
+    )
 
 
 class JobOpportunityCreate(JobOpportunityBase):
@@ -103,6 +105,17 @@ def create_job(job: JobOpportunityCreate, session: Session = Depends(get_session
     session.refresh(db_job)
     return db_job
 
+
+@app.delete("/jobs/{job_id}")
+def delete_job(job_id: int, session: Session = Depends(get_session)):
+    job = session.get(JobOpportunity, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job opportunity not found")
+
+    session.delete(job)
+    session.commit()
+
+    return {"message": "Job deleted successfully"}
 
 @app.get("/jobs/", response_model=List[JobOpportunityRead])
 def read_jobs(skip: int = 0, limit: int = 100, session: Session = Depends(get_session)):

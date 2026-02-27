@@ -51,7 +51,10 @@
                                 <h5 class="card-title text-primary mb-1">{{ job.title }}</h5>
                                 <h6 class="card-subtitle text-muted mb-3">{{ job.company }}</h6>
                             </div>
-                            <span class="badge bg-light text-dark border">{{ new Date(job.created_at).toLocaleDateString() }}</span>
+                            <div class="text-end">
+                                <span class="badge bg-light text-dark border d-block mb-2">{{ new Date(job.created_at).toLocaleDateString() }}</span>
+                                <button @click="deleteJob(job.id)" class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete Job">&times; Delete</button>
+                            </div>
                         </div>
                         
                         <hr class="mt-0">
@@ -180,6 +183,22 @@
                     refreshAllData();
                 };
 
+                const deleteJob = async (id) => {
+                    // Add a confirmation prompt
+                    if (!confirm("Are you sure you want to delete this job and all its history?")) {
+                        return;
+                    }
+
+                    try {
+                        await fetch(`/jobs/${id}`, {
+                            method: 'DELETE'
+                        });
+                        refreshAllData(); // Refresh list and chart
+                    } catch (error) {
+                        console.error('Error deleting job:', error);
+                    }
+                };
+
                 const refreshAllData = () => {
                     fetchJobs();
                     fetchStatsAndRenderChart();
@@ -198,7 +217,7 @@
 
                 onMounted(() => { refreshAllData(); });
 
-                return { jobs, newJob, createJob, addEvent, getStatusBadgeClass };
+                return { jobs, newJob, createJob, addEvent, deleteJob, getStatusBadgeClass };
             }
         }).mount('#app');
     </script>

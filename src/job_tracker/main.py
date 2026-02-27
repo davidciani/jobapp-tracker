@@ -35,11 +35,11 @@ class StatusEventBase(SQLModel):
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     status: StatusCategory
     notes: Optional[str] = None
-    job_id: int = Field(foreign_key="jobopportunity.id")
 
 
 class StatusEvent(StatusEventBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
+    job_id: int = Field(foreign_key="jobopportunity.id")
     job: "JobOpportunity" = Relationship(back_populates="events")
 
 
@@ -49,6 +49,7 @@ class StatusEventCreate(StatusEventBase):
 
 class StatusEventRead(StatusEventBase):
     id: int
+    job_id: int = Field(foreign_key="jobopportunity.id")
 
 
 class JobOpportunityBase(SQLModel):
@@ -125,8 +126,8 @@ def create_status_event(
     if not job:
         raise HTTPException(status_code=404, detail="Job opportunity not found")
 
-    event.job_id = job_id
-    db_event = StatusEvent.model_validate(event)
+    # Create the database model by combining the validated event data with the job_id from the URL
+    db_event = StatusEvent(**event.model_dump(), job_id=job_id)
 
     session.add(db_event)
     session.commit()

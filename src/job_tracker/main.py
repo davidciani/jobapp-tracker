@@ -12,6 +12,7 @@ from sqlmodel import Field, Relationship, Session, SQLModel, create_engine, sele
 
 # --- Enums & Configuration ---
 
+
 class StatusCategory(str, Enum):
     APPLIED = "applied"
     RECRUITER_CONTACT = "recruiter_contact"
@@ -22,7 +23,7 @@ class StatusCategory(str, Enum):
 
 # Read from environment, or use localhost for local non-Docker development
 DATABASE_URL = os.getenv(
-    "DATABASE_URL", "postgresql://postgres:password@localhost:5432/job_tracker"
+    "DATABASE_URL", "postgresql://postgres:password@localhost:5432/jobapp_tracker"
 )
 
 engine = create_engine(DATABASE_URL, echo=True)

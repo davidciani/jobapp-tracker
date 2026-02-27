@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
-      POSTGRES_DB: job_tracker
+      POSTGRES_DB: jobapp_tracker
     ports:
       - "5433:5432"
     volumes:
@@ -20,7 +20,7 @@ services:
       - "8000:8000"
     environment:
       - WATCHFILES_FORCE_POLLING=true
-      - DATABASE_URL=postgresql://postgres:password@db:5432/job_tracker
+      - DATABASE_URL=postgresql://postgres:password@db:5432/jobapp_tracker
     depends_on:
       - db
 
@@ -28,7 +28,7 @@ services:
     # Maps your local ./src folder to the container's /app/src folder
       - ./src:/app/src
     # Run migrations, THEN start the uvicorn server
-    command: sh -c "uv run alembic upgrade head && uv run uvicorn job_tracker.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "uv run alembic upgrade head && uv run uvicorn jobapp_tracker.main:app --host 0.0.0.0 --port 8000 --reload"
 
   #test:
   #  build: .

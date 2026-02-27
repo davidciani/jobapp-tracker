@@ -1,5 +1,5 @@
 [project]
-name = "job-tracker"
+name = "jobapp-tracker"
 version = "0.1.0"
 description = "A FastAPI application for tracking job opportunities."
 readme = "README.md"

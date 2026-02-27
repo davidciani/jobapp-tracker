@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Application Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-light">
+    <div id="app" class="container py-5">
+        <h1 class="mb-4 text-center">Job Application Tracker</h1>
+
+        <div class="row mb-4 g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">Add New Job</h5>
+                        <form @submit.prevent="createJob" class="row g-3">
+                            <div class="col-md-5">
+                                <input v-model="newJob.title" type="text" class="form-control" placeholder="Job Title (e.g., Backend Engineer)" required>
+                            </div>
+                            <div class="col-md-5">
+                                <input v-model="newJob.company" type="text" class="form-control" placeholder="Company Name" required>
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-primary w-100">Add Job</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h5 class="card-title mb-1 text-center">Current Pipeline</h5>
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-6 mb-4" v-for="job in jobs" :key="job.id">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h5 class="card-title text-primary mb-1">{{ job.title }}</h5>
+                                <h6 class="card-subtitle text-muted mb-3">{{ job.company }}</h6>
+                            </div>
+                            <span class="badge bg-light text-dark border">{{ new Date(job.created_at).toLocaleDateString() }}</span>
+                        </div>
+                        
+                        <hr class="mt-0">
+                        
+                        <h6>Status Events</h6>
+                        <ul class="list-group list-group-flush mb-3 overflow-auto" v-if="job.events && job.events.length" style="max-height: 200px;">
+                            <li class="list-group-item px-0" v-for="event in job.events" :key="event.id">
+                                <div class="d-flex justify-content-between">
+                                    <span :class="['badge me-2', getStatusBadgeClass(event.status)]">{{ event.status.replace('_', ' ') }}</span>
+                                    <small class="text-muted">{{ new Date(event.timestamp).toLocaleDateString() }}</small>
+                                </div>
+                                <p class="mb-0 mt-1 small" v-if="event.notes">{{ event.notes }}</p>
+                            </li>
+                        </ul>
+                        <p class="text-muted small" v-else>No events added yet.</p>
+
+                        <form @submit.prevent="addEvent(job)" class="mt-auto">
+                            <div class="input-group input-group-sm">
+                                <select v-model="job.newEventStatus" class="form-select" required>
+                                    <option value="" disabled selected>Add Status...</option>
+                                    <option value="applied">Applied</option>
+                                    <option value="recruiter_contact">Recruiter Contact</option>
+                                    <option value="interview">Interview</option>
+                                    <option value="offer">Offer</option>
+                                    <option value="not_proceeding">Not Proceeding</option>
+                                </select>
+                                <input v-model="job.newEventNotes" type="text" class="form-control" placeholder="Notes (optional)">
+                                <button type="submit" class="btn btn-outline-success">Add</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                const jobs = ref([]);
+                const newJob = ref({ title: '', company: '' });
+                let chartInstance = null;
+
+                const renderChart = (statusCounts) => {
+                    const ctx = document.getElementById('statusChart').getContext('2d');
+                    const labels = Object.keys(statusCounts).map(s => s.replace('_', ' '));
+                    const data = Object.values(statusCounts);
+                    
+                    const colors = {
+                        'applied': '#ffc107',
+                        'recruiter_contact': '#17a2b8',
+                        'interview': '#28a745',
+                        'offer': '#20c997',
+                        'not_proceeding': '#dc3545'
+                    };
+                    const backgroundColors = Object.keys(statusCounts).map(s => colors[s]);
+
+                    if (chartInstance) {
+                        chartInstance.data.datasets[0].data = data;
+                        chartInstance.update();
+                    } else {
+                        chartInstance = new Chart(ctx, {
+                            type: 'doughnut',
+                            data: {
+                                labels: labels,
+                                datasets: [{ data: data, backgroundColor: backgroundColors, borderWidth: 1 }]
+                            },
+                            options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 15, padding: 10 } } } }
+                        });
+                    }
+                };
+
+                const fetchStatsAndRenderChart = async () => {
+                    try {
+                        const response = await fetch('/stats/status_counts');
+                        const data = await response.json();
+                        await nextTick(); 
+                        renderChart(data);
+                    } catch (error) { console.error('Error fetching stats:', error); }
+                };
+
+                const fetchJobs = async () => {
+                    try {
+                        const response = await fetch('/jobs/');
+                        const data = await response.json();
+                        
+                        const jobsWithEvents = await Promise.all(data.map(async (job) => {
+                            const detailRes = await fetch(`/jobs/${job.id}`);
+                            const detailData = await detailRes.json();
+                            detailData.newEventStatus = '';
+                            detailData.newEventNotes = '';
+                            detailData.events.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
+                            return detailData;
+                        }));
+                        jobs.value = jobsWithEvents;
+                    } catch (error) { console.error('Error fetching jobs:', error); }
+                };
+
+                const createJob = async () => {
+                    const response = await fetch('/jobs/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newJob.value)
+                    });
+                    const createdJob = await response.json();
+
+                    await fetch(`/jobs/${createdJob.id}/events/`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: 'applied', notes: 'Initial submission' })
+                    });
+
+                    newJob.value = { title: '', company: '' };
+                    refreshAllData();
+                };
+
+                const addEvent = async (job) => {
+                    if (!job.newEventStatus) return;
+                    await fetch(`/jobs/${job.id}/events/`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: job.newEventStatus, notes: job.newEventNotes || null })
+                    });
+                    refreshAllData();
+                };
+
+                const refreshAllData = () => {
+                    fetchJobs();
+                    fetchStatsAndRenderChart();
+                };
+
+                const getStatusBadgeClass = (status) => {
+                    const mapping = {
+                        'applied': 'bg-warning text-dark',
+                        'recruiter_contact': 'bg-info text-white',
+                        'interview': 'bg-success text-white',
+                        'offer': 'bg-teal text-white',
+                        'not_proceeding': 'bg-danger text-white'
+                    };
+                    return mapping[status] || 'bg-secondary';
+                };
+
+                onMounted(() => { refreshAllData(); });
+
+                return { jobs, newJob, createJob, addEvent, getStatusBadgeClass };
+            }
+        }).mount('#app');
+    </script>
+    <style>
+        .bg-teal { background-color: #20c997; }
+        .card-title, .card-subtitle { word-break: break-word; }
+    </style>
+</body>
+</html>
